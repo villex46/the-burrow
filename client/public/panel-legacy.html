@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="format-detection" content="telephone=no">
+<title>The Burrow</title>
+<style>
+html,body{margin:0;padding:0;min-height:100%;background:#171916;color:#f0eee6;font-family:-apple-system,BlinkMacSystemFont,"Helvetica Neue",Arial,sans-serif}
+body{padding:22px;box-sizing:border-box}
+header{margin-bottom:20px;border-bottom:1px solid #41463d;padding-bottom:15px}
+#house{font-size:13px;letter-spacing:2px;text-transform:uppercase;color:#b9c3a6}
+#clock{font-size:38px;font-weight:300;margin-top:8px}
+#date{font-size:15px;color:#c5c8bb;margin-top:3px}
+main{width:100%;max-width:1100px;margin:0 auto}
+.grid{font-size:0;margin:0 -7px}
+.card{display:inline-block;vertical-align:top;box-sizing:border-box;width:50%;padding:16px;margin:0 0 14px;background:#242922;border:1px solid #3b4338;border-radius:8px;font-size:16px;min-height:120px}
+.card h2{font-size:13px;font-weight:600;letter-spacing:1.5px;text-transform:uppercase;color:#c0c9ae;margin:0 0 13px}
+.line{padding:8px 0;border-top:1px solid #3a4037;line-height:1.35;font-size:15px}
+.muted{color:#aeb5a6;font-size:13px}
+.empty{color:#aeb5a6;font-size:14px}
+#status{font-size:12px;color:#9da795;margin-top:10px}
+@media (max-width:600px){body{padding:14px}.card{width:100%}#clock{font-size:32px}}
+</style>
+</head>
+<body>
+<main>
+<header><div id="house">THE BURROW</div><div id="clock">--:--</div><div id="date">Connecting to the house...</div><div id="status"></div></header>
+<div class="grid">
+<section class="card"><h2>Today</h2><div id="calendar" class="empty">Loading calendar...</div></section>
+<section class="card"><h2>Tasks</h2><div id="tasks" class="empty">Loading tasks...</div></section>
+<section class="card"><h2>At home</h2><div id="home" class="empty">Loading home status...</div></section>
+<section class="card"><h2>Coming up</h2><div id="coming" class="empty">Loading...</div></section>
+</div>
+</main>
+<script>
+(function(){
+var last=null;
+function el(id){return document.getElementById(id);}
+function safe(v){return String(v==null?"":v).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&#39;");}
+function line(title,detail){return '<div class="line">'+safe(title)+(detail?'<div class="muted">'+safe(detail)+'</div>':'')+'</div>';}
+function clock(){var d=new Date();el("clock").innerHTML=("0"+d.getHours()).slice(-2)+":"+("0"+d.getMinutes()).slice(-2);el("date").innerHTML=d.toLocaleDateString(undefined,{weekday:"long",year:"numeric",month:"long",day:"numeric"});}
+function render(data){
+var b=data.blocks||{},c=b.calendar,t=b.tasks,m=b.map,g=b.grocery,brand=data.branding||{};
+if(brand.houseName)el("house").innerHTML=safe(brand.houseName);
+var events=c&&c.events||[];
+el("calendar").innerHTML=events.length?events.map(function(e){return line(e.title,e.all_day?"All day":(e.start_label||"")+(e.end_label?" - "+e.end_label:"")+(e.location?" · "+e.location:""));}).join(""):'<div class="empty">No events today</div>';
+var lists=t&&t.lists||[],taskHtml="";
+lists.forEach(function(list){taskHtml+=line(list.name,(list.items||[]).filter(function(x){return !x.done;}).length+" remaining");(list.items||[]).forEach(function(item){taskHtml+=line((item.done?"✓ ":"")+item.name,item.done?"Done":(item.part||""));});});
+el("tasks").innerHTML=taskHtml||'<div class="empty">No tasks available</div>';
+var devices=m&&m.devices||[],homeHtml="";
+devices.slice(0,12).forEach(function(d){homeHtml+=line(d.display_name||d.name||d.entity_id||"Device",d.state||d.status||"");});
+if(m&&m.weather&&m.weather.now){var w=m.weather.now;homeHtml=line(w.condition,w.temperature==null?"":w.temperature+(w.unit||""))+homeHtml;}
+el("home").innerHTML=homeHtml||'<div class="empty">Home status unavailable</div>';
+var dinners=g&&g.dinner||[],count=c&&c.countdowns||[],comingHtml="";
+count.slice(0,5).forEach(function(x){comingHtml+=line(x.label,x.words);});
+dinners.slice(0,5).forEach(function(x){comingHtml+=line(x.dish,x.day);});
+if(b.telly&&b.telly.line)comingHtml+=line("TV",b.telly.line);
+el("coming").innerHTML=comingHtml||'<div class="empty">Nothing coming up</div>';
+el("status").innerHTML="Updated "+new Date().toLocaleTimeString();
+}
+function load(){
+var xhr=new XMLHttpRequest();
+xhr.open("GET","/api/panel",true);xhr.timeout=12000;
+xhr.onreadystatechange=function(){if(xhr.readyState!==4)return;if(xhr.status>=200&&xhr.status<300){try{last=JSON.parse(xhr.responseText);render(last);}catch(e){el("status").innerHTML="Could not read the house data.";}}else{el("status").innerHTML="Waiting for the house server ("+xhr.status+").";}};
+xhr.ontimeout=function(){el("status").innerHTML="The house server is taking too long to respond.";};
+xhr.onerror=function(){el("status").innerHTML="Could not connect. Retrying...";};
+xhr.send(null);
+}
+clock();setInterval(clock,1000);load();setInterval(load,45000);
+})();
+</script>
+</body>
+</html>
