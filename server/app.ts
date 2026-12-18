@@ -220,7 +220,8 @@ async function handle(
     // look, so someone who picked Evergreen never flashes Fireside first.
     // Text files on the allowlist go out compressed (smooth pass ISC-64);
     // the document, images, and the API above are untouched.
-    return encodeStatic(req, staticFile(path, CLIENT_DIST, () => houseSeason(db, documentViewer(db, req, path, new Date())).theme));
+    const staticPath = path === '/panel' || path === '/panel/' ? '/panel-legacy.html' : path;
+    return encodeStatic(req, staticFile(staticPath, CLIENT_DIST, () => houseSeason(db, documentViewer(db, req, path, new Date())).theme));
   } catch (err) {
     return errorResponse(err);
   }
